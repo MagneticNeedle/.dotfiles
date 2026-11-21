@@ -1,0 +1,76 @@
+{
+  "$schema": "https://raw.githubusercontent.com/wynainfo/pi-permission-modes/main/schemas/permission-mode.schema.json",
+  "defaultMode": "build",
+  "cycleOrder": [
+    "default",
+    "plan",
+    "build",
+    "yolo"
+  ],
+  "modes": {
+    "build": {
+      "permission": {
+        "external_directory": {
+          "*": "ask",
+          "/var/folders/*/*/T/*": "allow",
+          "/private/var/folders/*/*/T/*": "allow"
+        }
+      },
+      "sandbox": {
+        "macos": {
+          "enableWeakerNetworkIsolation": true
+        },
+        "network": {
+          "allowedDomains": [
+            "npmjs.org",
+            "*.npmjs.org",
+            "registry.npmjs.org",
+            "registry.yarnpkg.com",
+            "pypi.org",
+            "*.pypi.org",
+            "github.com",
+            "*.github.com",
+            "api.github.com",
+            "raw.githubusercontent.com",
+            "files.pythonhosted.org"
+          ],
+          "deniedDomains": []
+        }
+      }
+    },
+    "default": {
+      "sandbox": {
+        "macos": {
+          "enableWeakerNetworkIsolation": true
+        }
+      },
+      "permission": {
+        "external_directory": {
+          "*": "ask",
+          "/var/folders/*/*/T/*": "allow",
+          "/private/var/folders/*/*/T/*": "allow"
+        },
+        "tool": {
+          "*": "ask",
+          "ask_user_question": "allow",
+          "fetch_content": "allow"
+        }
+      }
+    },
+    "plan": {
+      "permission": {
+        "external_directory": {
+          "*": "ask",
+          "/var/folders/*/*/T/*": "allow",
+          "/private/var/folders/*/*/T/*": "allow"
+        },
+        "tool": {
+          "*": "ask",
+          "ask_user_question": "allow",
+          "fetch_content": "allow",
+          "get_search_content": "allow"
+        }
+      }
+    }
+  }
+}
