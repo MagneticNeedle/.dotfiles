@@ -49,6 +49,18 @@ def running_sessions() -> set[str]:
     }
 
 
+def session_name(dir_name: str) -> str:
+    """Turn a directory name into a zellij session name.
+
+    Leading dashes are stripped rather than substituted: zellij's clap parser
+    reads a `-foo` value as a flag and fails with "a value is required for
+    '--session <SESSION>' but none was supplied", which is what `zj .` inside
+    ~/.dotfiles used to hit (`.dotfiles` -> `-dotfiles`).
+    """
+    name = re.sub(r"[^A-Za-z0-9_-]", "-", dir_name).lstrip("-")
+    return name or "zj"
+
+
 def existing_sessions() -> tuple[set[str], set[str]]:
     """Return (live, dead) session names known to zellij.
 
@@ -110,7 +122,7 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     dir_ = resolve_dir(args.project)
-    session = re.sub(r"[^A-Za-z0-9_-]", "-", dir_.name)
+    session = session_name(dir_.name)
 
     live, dead = existing_sessions()
 
@@ -136,7 +148,7 @@ def main() -> None:
     os.chdir(dir_)
     os.execvp(
         "zellij",
-        ["zellij", "--session", session, "--new-session-with-layout", layout],
+        ["zellij", f"--session={session}", "--new-session-with-layout", layout],
     )
 
 
