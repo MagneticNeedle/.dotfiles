@@ -1,0 +1,11 @@
+config-file = ~/.config/ghostty/base.ghostty
+
+font-family = Iosevka
+font-style = Thin
+font-size = 13.5
+
+# niri draws its own borders and never offers server-side decorations, so the
+# GTK titlebar would only steal rows from the window
+window-decoration = none
+
+window-padding-x = 10
