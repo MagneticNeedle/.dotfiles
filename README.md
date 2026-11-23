@@ -69,10 +69,13 @@ Pick one, in order of preference:
    - *alacritty*: each host owns `alacritty.toml` (font, size, shell,
      window) and imports the shared `base.toml` from the alacritty
      package. The importing file wins on conflicts.
-   - *ghostty*: same shape — each host owns `config` and pulls in the
-     shared `base` with `config-file = ~/.config/ghostty/base`. Only
-     `magnetic-needle-mac` runs ghostty so far; alacritty is kept
-     alongside it while the switch happens.
+   - *ghostty*: same shape — each host owns `config.ghostty` and pulls in
+     the shared `base.ghostty` with
+     `config-file = ~/.config/ghostty/base.ghostty`.
+     Note the file name: since 1.2.3 ghostty reads `config.ghostty` first and
+     falls back to the legacy bare `config`, and it loads both if both exist
+     (the `.ghostty` one wins). A template `config.ghostty` that ghostty
+generated on first launch must be removed, or it shadows the stowed file.
    - *nvim*: shared `init.lua` ends with `pcall(require, 'host')`; a host
      package may provide `.config/nvim/lua/host.lua` (see `bb-linux`,
      which sets 4-space indent there).
