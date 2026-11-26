@@ -5,6 +5,7 @@
     "default",
     "plan",
     "build",
+    "device",
     "yolo"
   ],
   "modes": {
@@ -36,6 +37,52 @@
           ],
           "deniedDomains": []
         }
+      }
+    },
+    "device": {
+      "label": "Device",
+      "color": "accent",
+      "sandbox": {
+        "enabled": false,
+        "writable": true
+      },
+      "permission": {
+        "path": {
+          "*": "allow",
+          "~/.ssh/**": "deny",
+          "~/.aws/**": "deny",
+          "~/.gnupg/**": "deny",
+          "~/.netrc": "deny",
+          "~/.git-credentials": "deny",
+          "~/.pi/agent/auth.json": "deny",
+          "~/.pi/agent/oauth.json": "deny"
+        },
+        "external_directory": {
+          "*": "ask",
+          "/var/folders/*/*/T/*": "allow",
+          "/private/var/folders/*/*/T/*": "allow",
+          "/dev/bus/usb/**": "allow",
+          "/sys/bus/usb/**": "allow",
+          "/sys/class/**": "allow",
+          "/proc/**": "allow",
+          "/sdcard/**": "allow",
+          "/data/**": "allow",
+          "/system/**": "allow",
+          "/vendor/**": "allow",
+          "/proc/config.gz": "allow"
+        },
+        "read": "allow",
+        "grep": "allow",
+        "find": "allow",
+        "ls": "allow",
+        "write": "allow",
+        "edit": "allow",
+        "bash": {
+          "*": "allow"
+        },
+        "web_search": "allow",
+        "tool": "allow",
+        "skill": "allow"
       }
     },
     "default": {
