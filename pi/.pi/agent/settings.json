@@ -1,5 +1,5 @@
 {
-  "lastChangelogVersion": "1.6.0",
+  "lastChangelogVersion": "1.6.1",
   "theme": "dark",
   "defaultProvider": "opencode-go",
   "defaultModel": "deepseek-v4.1-flash",
@@ -15,30 +15,8 @@
   "hideThinkingBlock": true,
   "externalEditor": "vim",
   "subagents": {
-    "defaultModel": "opencode-go/gpt-6-luna",
-    "defaultThinking": "medium",
-    "agentOverrides": {
-      "scout": {
-        "model": "opencode/glm-5.3-flash-free",
-        "thinking": "low"
-      },
-      "delegate": {
-        "model": "opencode-go/gpt-6-luna",
-        "thinking": "medium"
-      },
-      "worker": {
-        "model": "opencode-go/gpt-5.6-luna",
-        "thinking": "medium"
-      },
-      "reviewer": {
-        "model": "opencode-go/gpt-5.6-luna",
-        "thinking": "high"
-      },
-      "oracle": {
-        "model": "opencode-go/gpt-5.6-luna",
-        "thinking": "high"
-      }
-    },
+    "defaultModel": "opencode-go/deepseek-v4.1-flash",
+    "defaultThinking": "high",
     "modelScope": {
       "enforce": true,
       "allow": [
@@ -52,7 +30,7 @@
     "{\"source\":\"npm:pi-web-access\",\"scope\":\"user\"}": "0.48.0",
     "{\"source\":\"npm:pi-permission-modes\",\"scope\":\"user\"}": "2.7.2",
     "{\"source\":\"npm:pi-impeccable\",\"scope\":\"user\"}": "0.1.0",
-    "{\"source\":\"npm:pi-subagents\",\"scope\":\"user\"}": "0.89.2",
+    "{\"source\":\"npm:pi-subagents\",\"scope\":\"user\"}": "0.90.0",
     "{\"source\":\"npm:pi-free\",\"scope\":\"user\"}": "2.9.0",
     "{\"source\":\"../../programming/third-party/pi-free\",\"scope\":\"user\"}": "2.9.0"
   }
