@@ -1,0 +1,20 @@
+name: pi
+
+services:
+  crawl4ai:
+    image: unclecode/crawl4ai:0.9.6
+    container_name: crawl4ai
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:11235:11235"
+    # Chromium crashes with the default 64MB /dev/shm.
+    shm_size: 1gb
+    environment:
+      # 0.9+ refuses to answer on a published port without a token.
+      CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:?run ./up.sh, it reads ~/.config/pi/secrets/crawl4ai.token}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:11235/health').status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+      retries: 3
