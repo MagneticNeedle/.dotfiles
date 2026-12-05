@@ -1,0 +1,15 @@
+{
+  "tinyfishApiKey": "!/bin/cat \"$HOME/.config/pi/secrets/tinyfish.key\"",
+  "searchRouting": {
+    "providers": ["tinyfish", "exa"],
+    "fallbackOn": ["transient", "quota", "network", "invalid-response", "empty"]
+  },
+  "workflow": "summary-review",
+  "summaryModel": "current:low",
+  "summaryInstructions": "- Prefer official docs, changelogs, and primary sources.\n- Preserve versions, dates, limits and prices verbatim.\n- Skip SEO listicles and content farms when a primary source exists.",
+  "curatorTimeoutSeconds": 60,
+  "maxInlineContentChars": 10000,
+  "fetchContent": {
+    "curl": "curl_chrome146"
+  }
+}
