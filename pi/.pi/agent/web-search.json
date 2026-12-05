@@ -9,6 +9,8 @@
   "summaryInstructions": "- Prefer official docs, changelogs, and primary sources.\n- Preserve versions, dates, limits and prices verbatim.\n- Skip SEO listicles and content farms when a primary source exists.",
   "curatorTimeoutSeconds": 60,
   "maxInlineContentChars": 10000,
+  "crawl4aiBaseUrl": "http://127.0.0.1:11235",
+  "crawl4aiApiToken": "!/bin/cat \"$HOME/.config/pi/secrets/crawl4ai.token\"",
   "fetchContent": {
     "curl": "curl_chrome146"
   }
