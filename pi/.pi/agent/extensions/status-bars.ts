@@ -12,6 +12,7 @@ import type {
 	ExtensionContext,
 	ReadonlyFooterDataProvider,
 	Theme,
+	ThemeColor,
 } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { isAbsolute, relative, resolve, sep } from "node:path";
@@ -92,7 +93,9 @@ function statsText(context: ExtensionContext, theme: Theme): string {
 	if (totals.output) parts.push(dim(`↓${formatTokens(totals.output)}`));
 	if (totals.cacheRead) parts.push(dim(`R${formatTokens(totals.cacheRead)}`));
 	if (totals.cacheWrite) parts.push(dim(`W${formatTokens(totals.cacheWrite)}`));
-	if (cacheHitRate !== undefined) parts.push(dim(`CH${cacheHitRate.toFixed(1)}%`));
+	if (cacheHitRate !== undefined) {
+		parts.push(theme.fg(cacheHitRate >= 80 ? "success" : "dim", `CH${cacheHitRate.toFixed(1)}%`));
+	}
 	if (totals.cost) parts.push(dim(`$${totals.cost.toFixed(3)}`));
 
 	const usage = context.getContextUsage();
@@ -105,21 +108,33 @@ function statsText(context: ExtensionContext, theme: Theme): string {
 	return parts.join(" ");
 }
 
-/** Model name plus thinking level, the right column of the bottom bar. */
-function modelLabel(context: ExtensionContext): string {
-	const model = context.model;
-	if (!model) return "no-model";
-	if (!model.reasoning) return model.id;
-	return `${model.id} • ${context.thinkingLevel ?? "off"}`;
+/** Every thinking level has its own theme token: thinkingOff, thinkingLow, thinkingXhigh… */
+function thinkingToken(level: NonNullable<ExtensionContext["thinkingLevel"]>): ThemeColor {
+	return `thinking${level.charAt(0).toUpperCase()}${level.slice(1)}` as ThemeColor;
 }
 
-function locationText(context: ExtensionContext, footerData: ReadonlyFooterDataProvider): string {
-	let path = formatCwd(context.sessionManager.getCwd());
+/** Model and thinking level share the right column of the bottom bar. */
+function modelText(context: ExtensionContext, theme: Theme): string {
+	const model = context.model;
+	if (!model) return theme.fg("muted", "no-model");
+
+	const name = theme.fg("muted", model.id);
+	if (!model.reasoning) return name;
+
+	const level = context.thinkingLevel ?? "off";
+	return `${name}${theme.fg("dim", " • ")}${theme.fg(thinkingToken(level), level)}`;
+}
+
+function locationText(context: ExtensionContext, footerData: ReadonlyFooterDataProvider, theme: Theme): string {
+	const parts = [theme.fg("dim", formatCwd(context.sessionManager.getCwd()))];
+
 	const branch = footerData.getGitBranch();
-	if (branch) path += ` (${branch})`;
+	if (branch) parts.push(theme.fg("accent", `(${branch})`));
+
 	const sessionName = context.sessionManager.getSessionName();
-	if (sessionName) path += ` • ${sessionName}`;
-	return path;
+	if (sessionName) parts.push(theme.fg("dim", `• ${sessionName}`));
+
+	return parts.join(" ");
 }
 
 /** Left column, right column pushed to the edge; the left one wins when space is tight. */
@@ -156,8 +171,8 @@ export default function (pi: ExtensionAPI) {
 				invalidate() {},
 				render(width: number): string[] {
 					if (!activeCtx) return [];
-					const left = theme.fg("dim", locationText(activeCtx, footerData)) + "  " + statsText(activeCtx, theme);
-					return [twoColumn(left, theme.fg("dim", modelLabel(activeCtx)), width)];
+					const left = locationText(activeCtx, footerData, theme) + "  " + statsText(activeCtx, theme);
+					return [twoColumn(left, modelText(activeCtx, theme), width)];
 				},
 			};
 		});
