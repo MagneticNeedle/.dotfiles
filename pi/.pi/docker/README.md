@@ -8,16 +8,29 @@ Local services for the pi coding agent. Stowed to `~/.pi/docker`.
 
 ## Setup
 
-Token lives outside the repo, in the same dir pi reads it from:
+Nothing here is in this repo — create both files per machine:
 
 ```sh
-mkdir -p ~/.config/pi/secrets
-openssl rand -hex 32 > ~/.config/pi/secrets/crawl4ai.token
-chmod 600 ~/.config/pi/secrets/crawl4ai.token
+mkdir -p ~/.config/pi/secrets && chmod 700 ~/.config/pi/secrets
+openssl rand -hex 32 > ~/.config/pi/secrets/crawl4ai.token   # must match the running container
+printf '%s\n' 'YOUR_TINYFISH_KEY' > ~/.config/pi/secrets/tinyfish.key
+chmod 600 ~/.config/pi/secrets/*
 ```
 
-`~/.pi/agent/web-search.json` resolves that file with
-`"crawl4aiApiToken": "!/bin/cat \"$HOME/.config/pi/secrets/crawl4ai.token\""`.
+`~/.pi/agent/web-search.json` resolves them with `!` sources, so no secret is ever
+tracked:
+
+```json
+"tinyfishApiKey":   "!/bin/cat \"$HOME/.config/pi/secrets/tinyfish.key\"",
+"crawl4aiApiToken": "!/bin/cat \"$HOME/.config/pi/secrets/crawl4ai.token\""
+```
+
+## Per-machine prerequisites (not in this repo)
+
+- `docker` with a running daemon (colima on mac, docker on linux).
+- `curl-impersonate` on `PATH` as `curl_chrome146` — `web-search.json` sets
+  `fetchContent.curl`, and a missing binary makes **every** `fetch_content` fail closed.
+  mac: `brew install curl-impersonate`; linux: release tarball `bin/` into `~/.local/bin`.
 
 ## Run
 
