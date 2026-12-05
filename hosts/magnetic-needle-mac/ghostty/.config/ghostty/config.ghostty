@@ -1,5 +1,8 @@
 config-file = ~/.config/ghostty/base.ghostty
 
+# without this, macOS composes option+m into µ and pi never sees alt+m
+macos-option-as-alt = true
+
 font-family = Iosevka Term
 font-size = 20
 
