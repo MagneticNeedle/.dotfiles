@@ -18,6 +18,12 @@
         }
       },
       "sandbox": {
+        "allowWrite": [
+          ".",
+          "/tmp/pi",
+          "~/Library/Caches/go-build",
+          "~/Library/Application Support/go"
+        ],
         "macos": {
           "enableWeakerNetworkIsolation": true
         },
@@ -33,7 +39,9 @@
             "*.github.com",
             "api.github.com",
             "raw.githubusercontent.com",
-            "files.pythonhosted.org"
+            "files.pythonhosted.org",
+            "proxy.golang.org",
+            "sum.golang.org"
           ],
           "deniedDomains": []
         }
