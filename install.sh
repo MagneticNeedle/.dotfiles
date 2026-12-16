@@ -24,7 +24,7 @@ for arg in "$@"; do
   esac
 done
 
-# Hosts are named <user>-<os>, e.g. bb-mac, magnetic-needle-linux.
+# Hosts are named <user>-<os>, e.g. magnetic-needle-mac, magnetic-needle-linux.
 if [[ -z "$host" ]]; then
   case "$(uname -s)" in
     Darwin) os=mac ;;

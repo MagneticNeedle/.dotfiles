@@ -31,8 +31,6 @@ Hosts are named `<user>-<os>`:
 | host                    | machine                  | notes                        |
 |-------------------------|--------------------------|------------------------------|
 | `magnetic-needle-linux` | Linux desktop            | niri, waybar, full setup     |
-| `bb-linux`              | Linux, user `bb`         | 4-space nvim indent, vert monitor |
-| `bb-mac`                | MacBook, user `bb`       | no niri/waybar               |
 | `magnetic-needle-mac`   | Mac, user `magnetic-needle` | no niri/waybar            |
 
 `install.sh` guesses the host as `$(id -un)-<mac|linux>`; pass the name
@@ -48,7 +46,7 @@ Put it in a shared package and list that package in each host's
 ```sh
 mkdir -p foo/.config/foo
 mv ~/.config/foo/config.toml foo/.config/foo/
-echo foo >> hosts/bb-mac/shared      # repeat for each host that wants it
+echo foo >> hosts/magnetic-needle-mac/shared      # repeat for each host that wants it
 ./install.sh -n          # preview
 ./install.sh             # replaces the real file with a symlink
 ```
@@ -57,7 +55,7 @@ echo foo >> hosts/bb-mac/shared      # repeat for each host that wants it
 
 Nothing special — a package is only stowed where it's listed. Linux-only
 packages (`niri`, `waybar`, `mako`, `rofi`, `satty`, `systemd`, `openrgb`)
-are simply absent from `hosts/bb-mac/shared`. A future mac-only package
+are simply absent from `hosts/magnetic-needle-mac/shared`. A future mac-only package
 (e.g. `aerospace`, `karabiner`) would be listed only there.
 
 ### A config that exists everywhere but differs per machine
@@ -77,7 +75,7 @@ Pick one, in order of preference:
      (the `.ghostty` one wins). A template `config.ghostty` that ghostty
 generated on first launch must be removed, or it shadows the stowed file.
    - *nvim*: shared `init.lua` ends with `pcall(require, 'host')`; a host
-     package may provide `.config/nvim/lua/host.lua` (see `bb-linux`,
+     package may provide `.config/nvim/lua/host.lua` (see `magnetic-needle-linux`,
      which sets 4-space indent there).
    - *zsh*: each host's `.zshrc` sets its overrides (`ZSH_THEME`, `plugins`,
      `HISTFILE`), sources the shared `~/.zsh/base.zsh` from the `zsh`
@@ -87,7 +85,7 @@ generated on first launch must be removed, or it shadows the stowed file.
    - *zellij*: layouts have no include mechanism, so the shared `dev.kdl`
      runs `ai` — a shim in the `bin` package that execs `$AI_CLI`
      (default `pi`). A host picks its CLI by exporting `AI_CLI` in its
-     `.zshrc` (see `bb-mac`, which sets `claude`).
+     `.zshrc`.
    - *git*, if ever needed: `[include] path = ~/.gitconfig.local`.
 
 2. **The file is irreconcilably different — give each host its own.**
