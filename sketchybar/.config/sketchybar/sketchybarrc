@@ -94,6 +94,9 @@ sketchybar --add item front_app left \
 
 ##### Right items #####
 
+# Tighter outer padding only for the right cluster (left items are already added).
+sketchybar --default padding_left=1 padding_right=1
+
 # Added right to left: clock ends up rightmost, the timer leftmost.
 sketchybar --add item clock right \
            --set clock update_freq=15 script="$PLUGIN_DIR/clock.sh" \
