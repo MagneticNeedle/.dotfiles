@@ -94,7 +94,7 @@ sketchybar --add item front_app left \
 
 ##### Right items #####
 
-# Added right to left: clock ends up rightmost, the wifi address leftmost.
+# Added right to left: clock ends up rightmost, the timer leftmost.
 sketchybar --add item clock right \
            --set clock update_freq=15 script="$PLUGIN_DIR/clock.sh" \
            --add item battery right \
@@ -119,7 +119,11 @@ sketchybar --add item wifi right \
            --set wifi.ip icon.drawing=off \
                          label.color="$DIM" \
                          label.padding_right=0 \
-                         padding_right=0
+                         padding_right=0 \
+           --add item timer right \
+           --set timer update_freq=0 icon.color="$DIM" label.color="$DIM" \
+                       script="$PLUGIN_DIR/timer.sh" \
+                       click_script="$PLUGIN_DIR/timer.sh click"
 
 # Runs every script once so the bar is populated before anything happens.
 sketchybar --update

@@ -27,6 +27,7 @@ LABEL_FONT="Iosevka Term:Semibold:13.0"
 # each is a single character from the Nerd Font's private use area, and the
 # codepoint in the comment is the only way to tell them apart in an editor.
 NF_CLOCK=""     # f017
+NF_HOURGLASS="" # f251
 NF_BATT_100=""  # f240
 NF_BATT_75=""   # f241
 NF_BATT_50=""   # f242
