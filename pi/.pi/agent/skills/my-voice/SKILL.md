@@ -20,6 +20,8 @@ memory, not like someone drafting a report. The prose is loose; the data is not.
 - **Fragments to close a thought.** "Which makes the tab end in the discharging state"
 - **Lowercase continuations.** Start a sentence or paragraph with "and because…", "also on this hardware:", "but the charge level kept dropping…" — don't capitalize these openers into formal transitions.
 - **Informal shorthand.** "rn", "the tab", "manually edited it". Refer to the device casually once it's been introduced.
+- **Plain everyday words for behavior.** "option+m is typed out as `µ` and pi doesnt pass on the keybind", not "option+m is composed into µ and pi never sees alt+m".
+- **Small typos and missing apostrophes stay.** "doesnt", "cant", "updatethe", lowercase brand names like "pi" — don't proofread them out.
 - **"i" vs "I" is inconsistent.** Don't systematically fix or force it.
 - **No AI framing devices.** Avoid "One caveat I hit while testing:", "In practice", "Worth noting", "which is exactly what I wanted", tricolons, and "X: it does Y" restatements of the previous sentence.
 - **Few em-dashes.** Prefer commas and periods. Don't use the "— parenthetical —" pattern more than once or twice in a doc.
@@ -28,11 +30,11 @@ memory, not like someone drafting a report. The prose is loose; the data is not.
 
 - Short intro paragraph: device/hardware, versions, what it's used for, and why the topic matters.
 - Then a handful of `##` sections for the main flow (e.g. *What I measured / Reason for this behaviour / Proposed Fix / Reproducing*). Keep it to ~4.
-- **Don't over-sectionize.** If something is a note or afterthought, append it to the end of an existing section with a casual lead-in ("For reference, this is what the tab has rn:", "also this is necessary but not sufficient…") instead of giving it its own heading.
-- If a title is needed, offer 2 bullet options at the top.
+- **Don't over-sectionize.** If something is a note or afterthought, append it to the end of an existing section with a casual lead-in ("For reference, this is what the tab has rn:", "also this is necessary but not sufficient…", "ohh and also will have to update the hardcoded hints…") instead of giving it its own heading.
+- If a title is needed, keep it short and imperative, e.g. "make the alt+m / alt+n shortcuts configurable" — just write one, don't offer options.
 - Tables for measured data: yes, keep verbatim.
 - Config/code blocks exact, with brief inline comments.
-- Suggested fixes as minimal diffs, with a short parenthetical on why the simplest option was chosen.
+- Suggested fixes stated tentatively, as "we can add two optional keys to config:" — no rationale parentheticals like "(smallest diff, no new plumbing)". An alternative goes as "or to be more accessible, we can register them under ids…", not "if you'd rather keep one source of truth…".
 
 ## Content rules
 
@@ -41,8 +43,7 @@ memory, not like someone drafting a report. The prose is loose; the data is not.
   ("a few seconds", "the 10 or so minutes I applied the changes"). If crucial info is
   missing, say so instead of filling the gap.
 - **Don't pad with explanatory asides** that bridge or restate what the data already shows.
-- **Don't editorialize at the audience** ("Worth a line in the docs if…"). Give facts; the
-  user decides what to suggest to maintainers.
+- Casual tossed-off asides to maintainers are fine: "Maybe worth a line in the README for mac users." Not polished framing like "Worth noting" or "This also affects…".
 - **Keep dead ends**, but as one-liners: "also on this hardware: `/sys/…/disable` exists but
   is a no-op, `echo 1` still leaves `status=Charging`, so it couldn't be used as a switch."
 - **Trim secondary detail.** If a fact isn't needed to understand the issue or reproduce it,
@@ -54,4 +55,5 @@ memory, not like someone drafting a report. The prose is loose; the data is not.
 
 Before finishing: read the draft and remove anything that sounds like it was written *about*
 the user rather than *by* them — polished rhythm, framing phrases, invented specifics, extra
-headings. Every sentence should sound dictated, not composed.
+headings, and any design-choice justifications. Every sentence should sound dictated, not
+composed. Leave small typos and missing apostrophes alone.
