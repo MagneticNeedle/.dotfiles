@@ -1,9 +1,12 @@
 {
-  "lastChangelogVersion": "1.6.1",
+  "lastChangelogVersion": "1.10.0",
   "theme": "dark",
   "defaultProvider": "opencode-go",
   "defaultModel": "deepseek-v4.1-flash",
   "defaultThinkingLevel": "high",
+  "enabledModels": [
+    "opencode-go/*"
+  ],
   "packages": [
     "npm:pi-web-access",
     "npm:@juicesharp/rpiv-ask-user-question",
