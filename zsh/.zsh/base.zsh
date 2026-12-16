@@ -19,6 +19,13 @@ else
   autoload -Uz compinit && compinit
 fi
 
+# Zellij names new tabs from the terminal title; omz sets it to user@host:~/path,
+# so use just the current dir instead.
+DISABLE_AUTO_TITLE=true
+function _short_term_title { print -Pn "\e]2;%1~\a" }
+autoload -Uz add-zsh-hook
+add-zsh-hook precmd _short_term_title
+
 bindkey -v
 bindkey '^R' history-incremental-pattern-search-backward
 bindkey '^S' history-incremental-pattern-search-forward
