@@ -9,8 +9,10 @@ after-startup-command = [
     # does not retroactively fix existing workspaces. Force accordion on every start.
     'layout --workspace 1.Browser --root accordion',
     'layout --workspace 2.Code --root accordion',
-    'layout --workspace 3.Chat --root accordion',
-    'layout --workspace 4.ScratchPad --root accordion',
+    'layout --workspace 3.Read --root accordion',
+    'layout --workspace 4.Chat --root accordion',
+    'layout --workspace 5.Music --root accordion',
+    'layout --workspace 6.ScratchPad --root accordion',
 ]
 
 exec-on-workspace-change = [
@@ -35,12 +37,25 @@ on-focused-monitor-changed = ['move-mouse monitor-lazy-center']
 
 automatically-unhide-macos-hidden-apps = false
 
-persistent-workspaces = ["1.Browser", "2.Code", "3.Chat", "4.ScratchPad" ]
+persistent-workspaces = ["1.Browser", "2.Code", "3.Read", "4.Chat", "5.Music", "6.ScratchPad" ]
+
 
 on-window-detected = [
     {
         if = 'test %{app-bundle-id} = org.mozilla.firefox',
         run = 'move-node-to-workspace 1.Browser',
+    },
+    {
+        if = 'test %{app-bundle-id} = notion.id',
+        run = 'move-node-to-workspace 3.Chat',
+    },
+    {
+        if = 'test %{app-bundle-id} = com.github.th-ch.youtube-music',
+        run = 'move-node-to-workspace 5.Music',
+    },
+    {
+        if = 'test %{app-bundle-id} = com.hnc.Discord',
+        run = 'move-node-to-workspace 4.Chat',
     },
 ]
 
@@ -80,13 +95,17 @@ gaps.outer.right =      4
 
     alt-1 = 'workspace 1.Browser'
     alt-2 = 'workspace 2.Code'
-    alt-3 = 'workspace 3.Chat'
-    alt-4 = 'workspace 4.ScratchPad'
+    alt-3 = 'workspace 3.Read'
+    alt-q = 'workspace 4.Chat'
+    alt-w = 'workspace 5.Music'
+    alt-e = 'workspace 6.ScratchPad'
 
     alt-shift-1 = 'move-node-to-workspace 1.Browser'
     alt-shift-2 = 'move-node-to-workspace 2.Code'
-    alt-shift-3 = 'move-node-to-workspace 3.Chat'
-    alt-shift-4 = 'move-node-to-workspace 4.ScratchPad'
+    alt-shift-3 = 'move-node-to-workspace 3.Read'
+    alt-shift-q = 'move-node-to-workspace 4.Chat'
+    alt-shift-w = 'move-node-to-workspace 5.Music'
+    alt-shift-e = 'move-node-to-workspace 6.ScratchPad'
 
     alt-tab = 'workspace-back-and-forth'
     alt-shift-tab = 'move-workspace-to-monitor --wrap-around next'
