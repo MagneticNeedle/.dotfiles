@@ -123,7 +123,10 @@
           "*": "ask",
           "ask_user_question": "allow",
           "fetch_content": "allow",
-          "get_search_content": "allow"
+          "get_search_content": "allow",
+          "codemode": "allow",
+          "mcp__kaneo__*": "allow",
+          "subagent": "allow"
         }
       }
     }
