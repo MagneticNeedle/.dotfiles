@@ -20,6 +20,29 @@
   "subagents": {
     "defaultModel": "opencode-go/deepseek-v4.1-flash",
     "defaultThinking": "high",
+    "agentOverrides": {
+      "oracle": {
+        "model": "opencode-go/kimi-k3.1-pro",
+        "thinking": "max",
+        "tools": ["read", "grep", "find", "ls"]
+      },
+      "worker": {
+        "model": "opencode-go/deepseek-v4.1-flash",
+        "thinking": "high"
+      },
+      "reviewer": {
+        "model": "opencode-go/glm-5.3",
+        "thinking": "high"
+      },
+      "evidence-auditor": {
+        "model": "opencode-go/glm-5.3",
+        "thinking": "high"
+      },
+      "scout": {
+        "model": "opencode-go/deepseek-v4.1-flash",
+        "thinking": "low"
+      }
+    },
     "modelScope": {
       "enforce": true,
       "allow": [
