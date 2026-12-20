@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 PROJECTS_DIR = Path(os.environ.get("PROJECTS_DIR", Path.home() / "Projects"))
+SSH_PREFIX = "ssh:"
 
 
 def resolve_dir(arg: str | None) -> Path:
@@ -51,8 +52,8 @@ def existing_sessions() -> tuple[set[str], set[str]]:
 
     Only lines carrying "[Created" are sessions, so "No active zellij sessions
     found." is never mistaken for one. Runtime socket files are named by an
-    opaque id (zellij 0.46), not the session name, so the EXITED marker in the
-    listing is the only reliable live/dead signal.
+    opaque id (zellij 0.46), not the session name, so EXITED in the listing is
+    the only reliable live/dead signal.
     """
     try:
         out = subprocess.run(
@@ -99,22 +100,36 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     dir_ = resolve_dir(args.project)
-    session = session_name(dir_.name)
+    base = session_name(dir_.name)
+    # The session name is what zellij shows in its bar, so encode how this
+    # client is connected there; `ssh:` only, local stays plain.
+    session = (SSH_PREFIX if os.environ.get("SSH_CONNECTION") else "") + base
+    other = base if session != base else SSH_PREFIX + base
 
     live, dead = existing_sessions()
 
     if session in live:
         os.execvp("zellij", ["zellij", "attach", session])
 
-    if session in dead:
+    if other in live:
+        # One session per project: relabel it rather than open a second one.
+        renamed = subprocess.run(
+            ["zellij", "-s", other, "action", "rename-session", session],
+            capture_output=True,
+        )
+        os.execvp("zellij", ["zellij", "attach", session if renamed.returncode == 0 else other])
+
+    corpses = sorted(dead & {base, SSH_PREFIX + base})
+    if corpses:
         if args.resurrect:
             # Deliberately no --force-run-commands: resurrected panes carry
             # start_suspended, and leaving them suspended is the whole point --
             # you get to see the command before it runs.
-            os.execvp("zellij", ["zellij", "attach", session])
-        # Drop the corpse so the name is free for a clean layout-driven start.
-        print(f"zj: discarding dead session {session!r} (-r to resurrect it)")
-        subprocess.run(["zellij", "delete-session", session], capture_output=True)
+            # A dead session cannot be renamed; the marker settles on the next attach.
+            os.execvp("zellij", ["zellij", "attach", session if session in dead else corpses[0]])
+        for name in corpses:
+            print(f"zj: discarding dead session {name!r} (-r to resurrect it)")
+            subprocess.run(["zellij", "delete-session", name], capture_output=True)
 
     # Use --new-session-with-layout (not --layout): with --session set, --layout
     # is interpreted as "add tabs to the session" rather than starting a new
