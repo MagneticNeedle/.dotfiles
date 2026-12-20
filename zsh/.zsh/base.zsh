@@ -19,6 +19,9 @@ else
   autoload -Uz compinit && compinit
 fi
 
+# Match the zellij `ssh:` session marker: mark shells started over SSH.
+[[ -n "$SSH_CONNECTION" ]] && PROMPT="%{$fg_bold[red]%}ssh%{$reset_color%} $PROMPT"
+
 # Zellij names new tabs from the terminal title; omz sets it to user@host:~/path,
 # so use just the current dir instead.
 DISABLE_AUTO_TITLE=true
