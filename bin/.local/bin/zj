@@ -9,7 +9,6 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 PROJECTS_DIR = Path(os.environ.get("PROJECTS_DIR", Path.home() / "Projects"))
@@ -24,29 +23,6 @@ def resolve_dir(arg: str | None) -> Path:
     if (PROJECTS_DIR / arg).is_dir():
         return PROJECTS_DIR / arg
     sys.exit(f"zj: no such project '{arg}' (looked in $PWD and {PROJECTS_DIR})")
-
-
-def running_sessions() -> set[str]:
-    """Names of sessions with a live server, per their runtime socket.
-
-    Authoritative and cheap: the server creates a unix socket named after the
-    session and it disappears when the server dies. Preferred over scraping
-    `list-sessions`, whose EXITED tag is cosmetic and version-dependent.
-    """
-    runtime = os.environ.get("XDG_RUNTIME_DIR")
-    roots = [Path(runtime) / "zellij"] if runtime else []
-    # zellij derives its socket dir from Rust's temp_dir(): $TMPDIR when set
-    # (always on macOS, /var/folders/...), /tmp otherwise. gettempdir() follows
-    # the same rules; keep /tmp too in case the server saw a different TMPDIR.
-    roots.append(Path(tempfile.gettempdir()) / f"zellij-{os.getuid()}")
-    roots.append(Path(f"/tmp/zellij-{os.getuid()}"))
-    # the socket sits under a contract-version dir that changes between releases
-    return {
-        sock.name
-        for root in roots
-        for sock in root.glob("*/*")
-        if sock.is_socket()
-    }
 
 
 def session_name(dir_name: str) -> str:
@@ -74,7 +50,9 @@ def existing_sessions() -> tuple[set[str], set[str]]:
     every keystroke.
 
     Only lines carrying "[Created" are sessions, so "No active zellij sessions
-    found." is never mistaken for one.
+    found." is never mistaken for one. Runtime socket files are named by an
+    opaque id (zellij 0.46), not the session name, so the EXITED marker in the
+    listing is the only reliable live/dead signal.
     """
     try:
         out = subprocess.run(
@@ -84,13 +62,12 @@ def existing_sessions() -> tuple[set[str], set[str]]:
     except FileNotFoundError:
         sys.exit("zj: zellij is not installed or not on PATH")
 
-    listed = {
-        line.split()[0]
-        for line in out.splitlines()
-        if "[Created" in line
-    }
-    live = listed & running_sessions()
-    return live, listed - live
+    live, dead = set(), set()
+    for line in out.splitlines():
+        if "[Created" not in line:
+            continue
+        (dead if "EXITED" in line else live).add(line.split()[0])
+    return live, dead
 
 
 def parse_args() -> argparse.Namespace:
