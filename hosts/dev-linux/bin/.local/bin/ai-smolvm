@@ -1,0 +1,17 @@
+#!/usr/bin/env sh
+# Run pi inside the project's smolvm machine. zj exports ZJ_PROJECT for the
+# zellij server, and the fallback derives the same sanitized name from $PWD.
+set -eu
+
+project="${ZJ_PROJECT:-}"
+project="${project#ssh:}"
+if [ -z "$project" ]; then
+    project=$(basename "$(pwd)" | sed 's/[^A-Za-z0-9_-]/-/g; s/^-*//')
+    [ -n "$project" ] || project=zj
+fi
+
+# `machine start` succeeds and is a no-op when the machine is already running.
+# Hide its stdout so it doesn't print into pi's pane; leave errors on stderr.
+smolvm machine start --name "$project" >/dev/null || exit 1
+
+exec smolvm machine exec --name "$project" -it -- pi "$@"

@@ -32,6 +32,7 @@ Hosts are named `<user>-<os>`:
 |-------------------------|--------------------------|------------------------------|
 | `magnetic-needle-linux` | Linux desktop            | niri, waybar, full setup     |
 | `magnetic-needle-mac`   | Mac, user `magnetic-needle` | no niri/waybar            |
+| `dev-linux`             | Linux, user `dev`        | zsh, zellij (zj), ai in smolvm |
 
 `install.sh` guesses the host as `$(id -un)-<mac|linux>`; pass the name
 explicitly to override.
@@ -85,7 +86,8 @@ generated on first launch must be removed, or it shadows the stowed file.
    - *zellij*: layouts have no include mechanism, so the shared `dev.kdl`
      runs `ai` — a shim in the `bin` package that execs `$AI_CLI`
      (default `pi`). A host picks its CLI by exporting `AI_CLI` in its
-     `.zshrc`.
+     host zsh files (e.g. `dev-linux` exports it in `.zshenv` to run pi
+     in the project's smolvm machine via `ai-smolvm`).
    - *git*, if ever needed: `[include] path = ~/.gitconfig.local`.
 
 2. **The file is irreconcilably different — give each host its own.**

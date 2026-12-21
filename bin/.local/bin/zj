@@ -101,6 +101,9 @@ def main() -> None:
     args = parse_args()
     dir_ = resolve_dir(args.project)
     base = session_name(dir_.name)
+    # The zellij server inherits this, so the `dev` layout's `ai` pane can
+    # target the matching smolvm machine even from a subdirectory.
+    os.environ["ZJ_PROJECT"] = base
     # The session name is what zellij shows in its bar, so encode how this
     # client is connected there; `ssh:` only, local stays plain.
     session = (SSH_PREFIX if os.environ.get("SSH_CONNECTION") else "") + base
