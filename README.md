@@ -32,7 +32,7 @@ Hosts are named `<user>-<os>`:
 |-------------------------|--------------------------|------------------------------|
 | `magnetic-needle-linux` | Linux desktop            | niri, waybar, full setup     |
 | `magnetic-needle-mac`   | Mac, user `magnetic-needle` | no niri/waybar            |
-| `dev-linux`             | Linux, user `dev`        | zsh, zellij (zj), ai in smolvm |
+| `dev-linux`             | Linux, user `dev`        | zsh, zellij (zj), ai and pi config in smolvm |
 
 `install.sh` guesses the host as `$(id -un)-<mac|linux>`; pass the name
 explicitly to override.
@@ -99,6 +99,23 @@ Host packages layer cleanly on top of shared ones because of
 `--no-folding`: both can contribute files to the same directory, e.g. a host
 package can drop extra scripts into `~/.local/bin` next to the shared `bin`
 package's `zj`.
+
+### pi config and per-host web-search overrides
+
+The shared `pi` package holds the common `~/.pi/agent` config (`settings.json`,
+`mcp.json`, `AGENTS.md`, `extensions/`, `skills/`). Each host owns its whole
+`web-search.json` under `hosts/<host>/pi/.pi/agent/web-search.json` because its
+secret source differs:
+
+- `dev-linux`: `tinyfishApiKey` is `$TINYFISH_API_KEY`, supplied by the smolvm
+  host's `tinyfish-api-key` secret credential; no crawl4ai config.
+- `magnetic-needle-linux` / `magnetic-needle-mac`: desktop `!` secret commands and
+  `crawl4aiBaseUrl`/`crawl4aiApiToken` (see `pi/.pi/docker/README.md`).
+
+`newmachine` mounts the host's stowed `~/.pi/agent`, `dotfiles/pi`, and
+`dotfiles/hosts/<host>/pi` read-write into the guest, then links only the
+allowlisted pi config into `/root/.pi/agent`. Sessions, auth, and npm stay
+machine-local.
 
 ### Configs a tool must read in place (not stowed)
 
