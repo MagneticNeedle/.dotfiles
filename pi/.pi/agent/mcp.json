@@ -24,11 +24,6 @@
       ],
       "exposure": "codemode",
       "description": "Headless Chrome for page screenshots and DOM inspection (Playwright MCP)"
-    },
-    "fold-mcp": {
-      "url": "https://mcp.fold.money/mcp",
-      "exposure": "codemode",
-      "description": "Fold money: rewards/payments MCP"
     }
   }
 }
