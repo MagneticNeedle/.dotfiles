@@ -1,5 +1,5 @@
 {
-  "lastChangelogVersion": "1.10.0",
+  "lastChangelogVersion": "1.11.0",
   "theme": "dark",
   "defaultProvider": "opencode-go",
   "defaultModel": "deepseek-v4.1-flash",
@@ -23,7 +23,12 @@
       "oracle": {
         "model": "opencode-go/kimi-k3.1-pro",
         "thinking": "max",
-        "tools": ["read", "grep", "find", "ls"]
+        "tools": [
+          "read",
+          "grep",
+          "find",
+          "ls"
+        ]
       },
       "worker": {
         "model": "opencode-go/deepseek-v4.1-flash",
@@ -54,7 +59,7 @@
   "extensionChangelogVersions": {
     "{\"source\":\"npm:pi-web-access\",\"scope\":\"user\"}": "0.49.0",
     "{\"source\":\"npm:pi-impeccable\",\"scope\":\"user\"}": "0.1.0",
-    "{\"source\":\"npm:pi-subagents\",\"scope\":\"user\"}": "0.90.0",
+    "{\"source\":\"npm:pi-subagents\",\"scope\":\"user\"}": "0.91.0",
     "{\"source\":\"npm:pi-free\",\"scope\":\"user\"}": "2.9.0",
     "{\"source\":\"../../programming/third-party/pi-free\",\"scope\":\"user\"}": "2.9.0"
   }
