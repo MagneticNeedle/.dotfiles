@@ -117,8 +117,9 @@ secret source differs:
 
 `newmachine` mounts the host's stowed `~/.pi/agent`, `dotfiles/pi`, and
 `dotfiles/hosts/<host>/pi` read-write into the guest, then links only the
-allowlisted pi config into `/root/.pi/agent`. Sessions, auth, and npm stay
-machine-local.
+allowlisted pi config into `/root/.pi/agent`. The host's `~/.pi/agent/sessions`
+is mounted at `/root/.pi/agent/sessions` so chats survive recreation; auth and
+npm stay machine-local.
 
 ### Configs a tool must read in place (not stowed)
 

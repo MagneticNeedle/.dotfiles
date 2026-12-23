@@ -1,142 +1,28 @@
-#!/usr/bin/env bash
-# Create and start a project machine from a packed base artifact.
-set -euo pipefail
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["click", "expandvars"]
+# ///
 
-usage() {
-  cat >&2 <<'EOF'
-usage: newmachine <name> [--docker] [--shell] [extra smolvm machine create args...]
+import os
+import platform
+import pwd
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
 
-Runs from the project directory and mounts it at /workspace in the machine.
+import click
+from expandvars import ExpandvarsException, UnboundVariable, expandvars
 
-  --docker   Use docker-base.smolmachine (pi-base + Docker daemon) and attach
-             the Docker data disk volumes (/var/lib/docker, /var/lib/containerd).
-             Extra create flags pass through, e.g. --mem 3072 --storage 40.
-  --shell    Exec into the machine after starting it (default: create + start).
-  --no-shell Explicitly do not exec (the default).
-
-Per-folder egress: if ./Smolfile exists, its [network] allow_hosts,
-allow_host_patterns, allow_cidrs and allow_udp entries are added to the new
-machine with `smolvm machine update` before start. Other Smolfile keys are not
-used by newmachine. Set SMOLVM_PROJECT_SMOLFILE to another path, or to the
-empty string to disable.
-
-Pi config mounts (read-write, same absolute path in the guest):
-  $HOME/.pi/agent
-  $dotfiles/pi
-  $dotfiles/hosts/<host>/pi
-The host config must already be stowed; newmachine preflights it and fails
-with instructions to run $dotfiles/install.sh <host> instead of restowing.
-Guest writes to tracked config affect the host dotfiles working tree. Whole
-directories (themes, prompts, skills, extensions) are linked as directories;
-guest-created files there are not tracked automatically. Sessions, auth, MCP
-OAuth, npm and other unlisted state stay machine-local.
-
-Requires $HOME/.config/smolvm/secrets/{opencode-api-key,github-basic-auth,tinyfish-api-key}.
-TinyFish is passed as TINYFISH_API_KEY and scoped to api.search.tinyfish.ai and
-api.fetch.tinyfish.ai. Rotate by updating tinyfish-api-key and recreating the
-machine.
-
-Override paths with SMOLVM_PI_BASE, SMOLVM_DOCKER_BASE, SMOLVM_SECRETS_DIR,
-SMOLVM_DOTFILES_DIR and SMOLVM_DOTFILES_HOST.
-EOF
-  exit 2
+NETWORK_FLAGS = {
+    "allow_hosts": "--allow-host",
+    "allow_host_patterns": "--allow-host-pattern",
+    "allow_cidrs": "--allow-cidr",
+    "allow_udp": "--allow-udp",
 }
 
-# Print `--flag<TAB>value` pairs for the additive [network] grants in a Smolfile.
-network_update_args() {
-  awk '
-    function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
-    function strip_comment(s,    i, c, q, p, out) {
-      out = ""; q = ""; p = ""
-      for (i = 1; i <= length(s); i++) {
-        c = substr(s, i, 1)
-        if (q != "") {
-          out = out c
-          if (c == q && p != "\\") q = ""
-        } else if (c == "\"" || c == "\047") {
-          q = c; out = out c
-        } else if (c == "#") {
-          break
-        } else {
-          out = out c
-        }
-        p = c
-      }
-      return out
-    }
-    function emit(key, val) {
-      if (val == "") return
-      if (key == "allow_hosts") print "--allow-host\t" val
-      else if (key == "allow_host_patterns") print "--allow-host-pattern\t" val
-      else if (key == "allow_cidrs") print "--allow-cidr\t" val
-      else if (key == "allow_udp") print "--allow-udp\t" val
-    }
-    function parse_values(s, key,    i, n, c, q, val) {
-      i = 1; n = length(s)
-      while (i <= n) {
-        c = substr(s, i, 1)
-        if (c == "\"" || c == "\047") {
-          q = c; val = ""; i++
-          while (i <= n) {
-            c = substr(s, i, 1)
-            if (q == "\"" && c == "\\" && i < n) {
-              val = val substr(s, i, 2); i += 2; continue
-            }
-            if (c == q) { i++; break }
-            val = val c; i++
-          }
-          emit(key, val)
-        } else {
-          i++
-        }
-      }
-    }
-    BEGIN {
-      split("allow_hosts allow_host_patterns allow_cidrs allow_udp", k, " ")
-      for (i in k) wanted[k[i]] = 1
-    }
-    {
-      line = strip_comment($0)
-      if (!collecting && line ~ /^[ \t]*\[[^]]*\][ \t]*$/) {
-        header = trim(line)
-        header = substr(header, 2, length(header) - 2)
-        section = header
-        key = ""
-        next
-      }
-      if (section != "network") next
-      if (!collecting) {
-        if (line ~ /^[ \t]*$/) next
-        eq = index(line, "=")
-        if (eq == 0) next
-        key = trim(substr(line, 1, eq - 1))
-        if (!(key in wanted)) { key = ""; next }
-        rest = substr(line, eq + 1)
-        br = index(rest, "[")
-        if (br == 0) { key = ""; next }
-        collecting = 1
-        buf = substr(rest, br + 1)
-      } else {
-        buf = buf "\n" line
-      }
-      end = index(buf, "]")
-      if (end > 0) {
-        parse_values(substr(buf, 1, end - 1), key)
-        collecting = 0; key = ""; buf = ""
-      }
-    }
-    END {
-      if (collecting) {
-        print "newmachine: unterminated array for [network] " key > "/dev/stderr"
-        exit 1
-      }
-    }
-  ' "$1"
-}
-
-link_pi_config() {
-  local name=$1 source_agent=$2
-  smolvm machine exec --name "$name" -- sh -c '
+LINK_PI_CONFIG_SH = r"""
 set -eu
 src=$1
 dst=/root/.pi/agent
@@ -159,117 +45,288 @@ for d in $dirs; do
   rm -rf "$dst/$d"
   ln -s "$src/$d" "$dst/$d"
 done
-' pi-setup "$source_agent"
-}
+"""
 
-name=${1:-}
-[ -n "$name" ] || usage
-shift
 
-shell=0
-docker=0
-extra=()
-while [ $# -gt 0 ]; do
-  case "$1" in
-    --docker) docker=1 ;;
-    --shell) shell=1 ;;
-    --no-shell) shell=0 ;;
-    --) shift; extra+=("$@"); break ;;
-    *) extra+=("$1") ;;
-  esac
-  shift
-done
+def die(msg: str) -> None:
+    sys.stderr.write(f"newmachine: {msg}\n")
+    sys.exit(1)
 
-if [ "$docker" -eq 1 ]; then
-  base=${SMOLVM_DOCKER_BASE:-"$HOME/smolvm/docker-base.smolmachine"}
-  docker_volumes=(-v /var/lib/docker -v /var/lib/containerd)
-else
-  base=${SMOLVM_PI_BASE:-"$HOME/smolvm/pi-base.smolmachine"}
-  docker_volumes=()
-fi
 
-secrets=${SMOLVM_SECRETS_DIR:-"$HOME/.config/smolvm/secrets"}
+def smolvm(*args: str) -> None:
+    try:
+        subprocess.run(("smolvm", *args), check=True)
+    except subprocess.CalledProcessError as exc:
+        sys.exit(exc.returncode)
+    except FileNotFoundError:
+        sys.stderr.write("newmachine: smolvm not found\n")
+        sys.exit(127)
 
-dotfiles=${SMOLVM_DOTFILES_DIR:-"$HOME/dotfiles"}
-[ -d "$dotfiles" ] || { echo "newmachine: dotfiles directory not found: $dotfiles" >&2; exit 1; }
-dotfiles=$(cd "$dotfiles" && pwd -P)
 
-if [ -n "${SMOLVM_DOTFILES_HOST:-}" ]; then
-  dotfiles_host=$SMOLVM_DOTFILES_HOST
-else
-  case "$(uname -s)" in
-    Darwin) dotfiles_os=mac ;;
-    Linux) dotfiles_os=linux ;;
-    *) echo "newmachine: cannot guess dotfiles host; set SMOLVM_DOTFILES_HOST" >&2; exit 1 ;;
-  esac
-  dotfiles_host="$(id -un)-$dotfiles_os"
-fi
+def load_project_config(path: str) -> dict:
+    try:
+        with open(path, "rb") as f:
+            return tomllib.load(f)
+    except tomllib.TOMLDecodeError as exc:
+        die(f"invalid project config {path}: {exc}")
+    except OSError as exc:
+        die(f"cannot read project config {path}: {exc.strerror}")
+    raise AssertionError("unreachable")
 
-source_agent="$HOME/.pi/agent"
-host_pi="$dotfiles/hosts/$dotfiles_host/pi"
 
-pi_config_error() {
-  echo "newmachine: $1" >&2
-  cat >&2 <<EOF
-Host pi config is missing or stale. On the smolvm host run:
-  $dotfiles/install.sh $dotfiles_host
-then retry. newmachine does not restow automatically.
-EOF
-  exit 1
-}
+# Smolfile expands $$ as a literal $, but expandvars treats $$ as the process ID.
+def expand_host_vars(spec: str) -> str:
+    sentinel = "\0"
+    try:
+        expanded = expandvars(spec.replace("$$", sentinel), nounset=True)
+    except (UnboundVariable, ExpandvarsException) as exc:
+        die(f"invalid volume {spec}: {exc}")
+    return expanded.replace(sentinel, "$")
 
-[ -r "$source_agent" ] && [ -x "$source_agent" ] || pi_config_error "missing or unreadable $source_agent"
-[ -r "$dotfiles/pi" ] && [ -x "$dotfiles/pi" ] || pi_config_error "missing or unreadable $dotfiles/pi"
-[ -r "$host_pi" ] && [ -x "$host_pi" ] || pi_config_error "missing or unreadable $host_pi"
-[ -r "$dotfiles/hosts/$dotfiles_host/shared" ] || pi_config_error "missing or unreadable $dotfiles/hosts/$dotfiles_host/shared"
-for f in settings.json mcp.json web-search.json; do
-  [ -r "$source_agent/$f" ] || pi_config_error "missing required config $source_agent/$f"
-done
 
-for f in "$base" "$secrets/opencode-api-key" "$secrets/github-basic-auth" "$secrets/tinyfish-api-key"; do
-  [ -f "$f" ] || { echo "newmachine: missing $f" >&2; exit 1; }
-done
+def guest_path(volume_spec: str) -> str:
+    if volume_spec.count(":") >= 2:
+        return volume_spec.split(":", 2)[1]
+    if ":" in volume_spec:
+        return volume_spec.split(":", 1)[1]
+    return volume_spec
 
-if [ "${SMOLVM_PROJECT_SMOLFILE+x}" = x ]; then
-  project_smolfile=$SMOLVM_PROJECT_SMOLFILE
-else
-  project_smolfile=$PWD/Smolfile
-fi
 
-update_args=()
-if [ -n "$project_smolfile" ] && [ -f "$project_smolfile" ]; then
-  grants=$(network_update_args "$project_smolfile")
-  if [ -n "$grants" ]; then
-    while IFS=$'\t' read -r flag value; do
-      update_args+=("$flag" "$value")
-    done <<<"$grants"
-  fi
-fi
+@click.command(
+    context_settings={
+        "ignore_unknown_options": True,
+        "allow_extra_args": True,
+        "help_option_names": ["-h", "--help"],
+    },
+    no_args_is_help=True,
+)
+@click.argument("name")
+@click.option(
+    "--docker",
+    is_flag=True,
+    help="Use docker-base.smolmachine (pi-base + Docker daemon) and attach the "
+    "Docker data disk volumes (/var/lib/docker, /var/lib/containerd).",
+)
+@click.option(
+    "--shell/--no-shell",
+    default=False,
+    help="Exec into the machine after starting it (default: create + start).",
+)
+@click.pass_context
+def cli(ctx: click.Context, name: str, docker: bool, shell: bool) -> None:
+    """Create and start a project machine from a packed base artifact.
 
-smolvm machine create --name "$name" \
-  --from "$base" \
-  --auto-ports \
-  -v "$PWD:/workspace" \
-  -v "$source_agent:$source_agent" \
-  -v "$dotfiles/pi:$dotfiles/pi" \
-  -v "$host_pi:$host_pi" \
-  "${docker_volumes[@]}" \
-  --ssh-agent \
-  --secret-file "OPENCODE_API_KEY=$secrets/opencode-api-key" \
-  --credential "opencode=OPENCODE_API_KEY@opencode.ai" \
-  --secret-file "GITHUB_AUTH=$secrets/github-basic-auth" \
-  --credential "github=GITHUB_AUTH@github.com:set-header=authorization" \
-  --secret-file "TINYFISH_API_KEY=$secrets/tinyfish-api-key" \
-  --credential "tinyfish=TINYFISH_API_KEY@api.search.tinyfish.ai,api.fetch.tinyfish.ai" \
-  "${extra[@]}"
+    Runs from the project directory and mounts it at /workspace in the machine.
+    Unknown options pass through to `smolvm machine create`, e.g.
+    `newmachine foo --mem 3072 --storage 40`.
 
-if [ "${#update_args[@]}" -gt 0 ]; then
-  smolvm machine update --name "$name" "${update_args[@]}"
-fi
+    Per-folder additions: if ./.smolvm/config.toml exists, it is an additive
+    overlay on the packed base (not a full Smolfile). Supported keys:
 
-smolvm machine start --name "$name"
-link_pi_config "$name" "$source_agent"
+    [network] allow_hosts, allow_host_patterns, allow_cidrs and allow_udp are
+    added to the new machine with `smolvm machine update` before start.
+    [dev] volumes (or top-level volumes when [dev] has none) are passed to
+    `machine create` as -v. Host paths expand $VAR, ${VAR} and $$ like smolvm
+    does; volumes whose guest path newmachine already mounts are skipped. Add
+    e.g. "$HOME/dotfiles:/dotfiles" to mount dotfiles. Unknown keys fail.
+    Set SMOLVM_PROJECT_CONFIG to another path, or to the empty string to
+    disable.
 
-if [ "$shell" -eq 1 ]; then
-  exec smolvm machine shell --name "$name"
-fi
+    Pi config mounts (read-write, same absolute path in the guest):
+    $HOME/.pi/agent, $dotfiles/pi, $dotfiles/hosts/<host>/pi.
+    Chat sessions are shared too: host $HOME/.pi/agent/sessions is mounted at
+    /root/.pi/agent/sessions, so conversations survive machine recreation.
+    Do not resume the same session in two live pi processes at once.
+
+    The host config must already be stowed; newmachine preflights it and fails
+    with instructions to run $dotfiles/install.sh <host> instead of restowing.
+    Guest writes to tracked config affect the host dotfiles working tree. Whole
+    directories (themes, prompts, skills, extensions) are linked as
+    directories; guest-created files there are not tracked automatically.
+    Auth, MCP OAuth, npm and other unlisted state stay machine-local.
+
+    Requires $HOME/.config/smolvm/secrets/{opencode-api-key,github-basic-auth,tinyfish-api-key}.
+    TinyFish is passed to the guest as TINYFISH_API_KEY and scoped by
+    credential to api.search.tinyfish.ai and api.fetch.tinyfish.ai. Rotate by
+    updating tinyfish-api-key and recreating the machine.
+
+    Override paths with SMOLVM_PI_BASE, SMOLVM_DOCKER_BASE, SMOLVM_SECRETS_DIR,
+    SMOLVM_DOTFILES_DIR and SMOLVM_DOTFILES_HOST.
+    """
+    extra = list(ctx.args)
+
+    home = Path.home()
+
+    if docker:
+        base = os.environ.get("SMOLVM_DOCKER_BASE") or str(home / "smolvm" / "docker-base.smolmachine")
+        docker_volumes = ["-v", "/var/lib/docker", "-v", "/var/lib/containerd"]
+    else:
+        base = os.environ.get("SMOLVM_PI_BASE") or str(home / "smolvm" / "pi-base.smolmachine")
+        docker_volumes = []
+
+    secrets = Path(os.environ.get("SMOLVM_SECRETS_DIR") or str(home / ".config" / "smolvm" / "secrets"))
+
+    dotfiles_arg = os.environ.get("SMOLVM_DOTFILES_DIR") or str(home / "dotfiles")
+    if not Path(dotfiles_arg).is_dir():
+        die(f"dotfiles directory not found: {dotfiles_arg}")
+    dotfiles = Path(dotfiles_arg).resolve()
+
+    dotfiles_host = os.environ.get("SMOLVM_DOTFILES_HOST")
+    if not dotfiles_host:
+        system = platform.system()
+        if system == "Darwin":
+            dotfiles_os = "mac"
+        elif system == "Linux":
+            dotfiles_os = "linux"
+        else:
+            die("cannot guess dotfiles host; set SMOLVM_DOTFILES_HOST")
+        dotfiles_host = f"{pwd.getpwuid(os.getuid()).pw_name}-{dotfiles_os}"
+
+    source_agent = home / ".pi" / "agent"
+    sessions_dir = source_agent / "sessions"
+    host_pi = dotfiles / "hosts" / dotfiles_host / "pi"
+    shared_file = dotfiles / "hosts" / dotfiles_host / "shared"
+
+    def pi_config_error(msg: str) -> None:
+        sys.stderr.write(f"newmachine: {msg}\n")
+        sys.stderr.write(
+            "Host pi config is missing or stale. On the smolvm host run:\n"
+            f"  {dotfiles}/install.sh {dotfiles_host}\n"
+            "then retry. newmachine does not restow automatically.\n"
+        )
+        sys.exit(1)
+
+    if not (source_agent.is_dir() and os.access(source_agent, os.R_OK | os.X_OK)):
+        pi_config_error(f"missing or unreadable {source_agent}")
+    if not (Path(dotfiles / "pi").is_dir() and os.access(dotfiles / "pi", os.R_OK | os.X_OK)):
+        pi_config_error(f"missing or unreadable {dotfiles / 'pi'}")
+    if not (host_pi.is_dir() and os.access(host_pi, os.R_OK | os.X_OK)):
+        pi_config_error(f"missing or unreadable {host_pi}")
+    if not os.access(shared_file, os.R_OK):
+        pi_config_error(f"missing or unreadable {shared_file}")
+    for filename in ("settings.json", "mcp.json", "web-search.json"):
+        if not os.access(source_agent / filename, os.R_OK):
+            pi_config_error(f"missing required config {source_agent / filename}")
+
+    required_files = [
+        base,
+        str(secrets / "opencode-api-key"),
+        str(secrets / "github-basic-auth"),
+        str(secrets / "tinyfish-api-key"),
+    ]
+    for path in required_files:
+        if not os.path.isfile(path):
+            die(f"missing {path}")
+
+    if "SMOLVM_PROJECT_CONFIG" in os.environ:
+        project_config = os.environ["SMOLVM_PROJECT_CONFIG"]
+    else:
+        project_config = str(Path.cwd() / ".smolvm" / "config.toml")
+
+    update_args: list[str] = []
+    vol_specs: list[str] = []
+    if project_config and os.path.isfile(project_config):
+        data = load_project_config(project_config)
+        unknown = sorted(set(data) - {"network", "dev", "volumes"})
+        if unknown:
+            die(f"unsupported key in {project_config}: {', '.join(unknown)}")
+        network = data.get("network")
+        if network is not None:
+            if not isinstance(network, dict):
+                die(f"[network] must be a table in {project_config}")
+            unknown = sorted(set(network) - set(NETWORK_FLAGS))
+            if unknown:
+                die(f"unsupported [network] key in {project_config}: {', '.join(unknown)}")
+            for key, value in network.items():
+                flag = NETWORK_FLAGS[key]
+                if not isinstance(value, list):
+                    die(f"[network].{key} must be an array in {project_config}")
+                for item in value:
+                    update_args.extend([flag, str(item)])
+        dev = data.get("dev")
+        if dev is not None:
+            if not isinstance(dev, dict):
+                die(f"[dev] must be a table in {project_config}")
+            unknown = sorted(set(dev) - {"volumes"})
+            if unknown:
+                die(f"unsupported [dev] key in {project_config}: {', '.join(unknown)}")
+        volumes = dev["volumes"] if isinstance(dev, dict) and "volumes" in dev else data.get("volumes", [])
+        if not isinstance(volumes, list):
+            die(f"volumes must be an array in {project_config}")
+        for spec in volumes:
+            vol_specs.append(expand_host_vars(str(spec)))
+
+    if not sessions_dir.is_dir():
+        sessions_dir.mkdir(parents=True)
+        sessions_dir.chmod(0o700)
+
+    reserved_guests = [
+        "/workspace",
+        str(source_agent),
+        str(dotfiles / "pi"),
+        str(host_pi),
+        "/root/.pi/agent/sessions",
+    ]
+    if docker:
+        reserved_guests.extend(["/var/lib/docker", "/var/lib/containerd"])
+
+    volume_args: list[str] = []
+    for spec in vol_specs:
+        if not spec:
+            continue
+        if guest_path(spec) in reserved_guests:
+            continue
+        volume_args.extend(["-v", spec])
+
+    smolvm(
+        "machine",
+        "create",
+        "--name",
+        name,
+        "--from",
+        base,
+        "--auto-ports",
+        "-v",
+        f"{os.getcwd()}:/workspace",
+        "-v",
+        f"{source_agent}:{source_agent}",
+        "-v",
+        f"{dotfiles / 'pi'}:{dotfiles / 'pi'}",
+        "-v",
+        f"{host_pi}:{host_pi}",
+        "-v",
+        f"{sessions_dir}:/root/.pi/agent/sessions",
+        *docker_volumes,
+        *volume_args,
+        "--ssh-agent",
+        "--secret-file",
+        f"OPENCODE_API_KEY={secrets / 'opencode-api-key'}",
+        "--credential",
+        "opencode=OPENCODE_API_KEY@opencode.ai",
+        "--secret-file",
+        f"GITHUB_AUTH={secrets / 'github-basic-auth'}",
+        "--credential",
+        "github=GITHUB_AUTH@github.com:set-header=authorization",
+        "--secret-file",
+        f"TINYFISH_API_KEY={secrets / 'tinyfish-api-key'}",
+        "--credential",
+        "tinyfish=TINYFISH_API_KEY@api.search.tinyfish.ai,api.fetch.tinyfish.ai",
+        *extra,
+    )
+
+    if update_args:
+        smolvm("machine", "update", "--name", name, *update_args)
+
+    smolvm("machine", "start", "--name", name)
+    smolvm("machine", "exec", "--name", name, "--", "sh", "-c", LINK_PI_CONFIG_SH, "pi-setup", str(source_agent))
+
+    if shell:
+        try:
+            os.execvp("smolvm", ["smolvm", "machine", "shell", "--name", name])
+        except FileNotFoundError:
+            sys.stderr.write("newmachine: smolvm not found\n")
+            sys.exit(127)
+
+
+if __name__ == "__main__":
+    cli()
