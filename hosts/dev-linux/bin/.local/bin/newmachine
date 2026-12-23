@@ -116,7 +116,7 @@ def guest_path(volume_spec: str) -> str:
 def cli(ctx: click.Context, name: str, docker: bool, shell: bool) -> None:
     """Create and start a project machine from a packed base artifact.
 
-    Runs from the project directory and mounts it at /workspace in the machine.
+    Runs from the project directory and mounts it at the same absolute path in the machine.
     Unknown options pass through to `smolvm machine create`, e.g.
     `newmachine foo --mem 3072 --storage 40`.
 
@@ -135,7 +135,9 @@ def cli(ctx: click.Context, name: str, docker: bool, shell: bool) -> None:
     Pi config mounts (read-write, same absolute path in the guest):
     $HOME/.pi/agent, $dotfiles/pi, $dotfiles/hosts/<host>/pi.
     Chat sessions are shared too: host $HOME/.pi/agent/sessions is mounted at
-    /root/.pi/agent/sessions, so conversations survive machine recreation.
+    /root/.pi/agent/sessions, so conversations survive machine recreation. The
+    machine workdir is the host project path, so pi's per-directory session
+    folder matches the host's instead of every machine sharing --workspace--.
     Do not resume the same session in two live pi processes at once.
 
     The host config must already be stowed; newmachine preflights it and fails
@@ -156,6 +158,7 @@ def cli(ctx: click.Context, name: str, docker: bool, shell: bool) -> None:
     extra = list(ctx.args)
 
     home = Path.home()
+    workdir = str(Path.cwd().resolve())
 
     if docker:
         base = os.environ.get("SMOLVM_DOCKER_BASE") or str(home / "smolvm" / "docker-base.smolmachine")
@@ -261,7 +264,7 @@ def cli(ctx: click.Context, name: str, docker: bool, shell: bool) -> None:
         sessions_dir.chmod(0o700)
 
     reserved_guests = [
-        "/workspace",
+        workdir,
         str(source_agent),
         str(dotfiles / "pi"),
         str(host_pi),
@@ -287,7 +290,9 @@ def cli(ctx: click.Context, name: str, docker: bool, shell: bool) -> None:
         base,
         "--auto-ports",
         "-v",
-        f"{os.getcwd()}:/workspace",
+        f"{workdir}:{workdir}",
+        "-w",
+        workdir,
         "-v",
         f"{source_agent}:{source_agent}",
         "-v",
