@@ -12,7 +12,7 @@
     "npm:@juicesharp/rpiv-ask-user-question",
     "npm:pi-impeccable",
     "npm:pi-subagents",
-    "npm:pi-code-render"
+    "npm:pi-better-render"
   ],
   "hideThinkingBlock": true,
   "externalEditor": "vim",
