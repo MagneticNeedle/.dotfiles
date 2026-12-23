@@ -37,6 +37,9 @@ Hosts are named `<user>-<os>`:
 `install.sh` guesses the host as `$(id -un)-<mac|linux>`; pass the name
 explicitly to override.
 
+`dev-linux` also stows `newmachine` from
+`hosts/dev-linux/bin/.local/bin/newmachine` into `~/.local/bin`.
+
 ## How to track things
 
 ### A config every machine shares
