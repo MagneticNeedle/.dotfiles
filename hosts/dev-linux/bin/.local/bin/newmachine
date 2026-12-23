@@ -45,6 +45,10 @@ for d in $dirs; do
   rm -rf "$dst/$d"
   ln -s "$src/$d" "$dst/$d"
 done
+if [ -d "$src/sessions" ]; then
+  rm -rf "$dst/sessions"
+  ln -s "$src/sessions" "$dst/sessions"
+fi
 """
 
 
@@ -92,6 +96,15 @@ def guest_path(volume_spec: str) -> str:
     return volume_spec
 
 
+def guest_path_reserved(path: str, reserved: list[str]) -> bool:
+    path = path.rstrip("/") or "/"
+    for root in reserved:
+        root = root.rstrip("/") or "/"
+        if root == "/" or path == root or path.startswith(root + "/"):
+            return True
+    return False
+
+
 @click.command(
     context_settings={
         "ignore_unknown_options": True,
@@ -133,9 +146,11 @@ def cli(ctx: click.Context, name: str, docker: bool, shell: bool) -> None:
     disable.
 
     Pi config mounts (read-write, same absolute path in the guest):
-    $HOME/.pi/agent, $dotfiles/pi, $dotfiles/hosts/<host>/pi.
-    Chat sessions are shared too: host $HOME/.pi/agent/sessions is mounted at
-    /root/.pi/agent/sessions, so conversations survive machine recreation. The
+    $HOME/.pi/agent and $dotfiles (covering $dotfiles/pi and
+    $dotfiles/hosts/<host>/pi). Chat sessions are shared too: host
+    $HOME/.pi/agent/sessions is linked into /root/.pi/agent/sessions during
+    post-start setup, so conversations survive machine recreation. Each -v
+    mount consumes a virtio device/IRQ, so keep the fixed mount count low. The
     machine workdir is the host project path, so pi's per-directory session
     folder matches the host's instead of every machine sharing --workspace--.
     Do not resume the same session in two live pi processes at once.
@@ -266,8 +281,7 @@ def cli(ctx: click.Context, name: str, docker: bool, shell: bool) -> None:
     reserved_guests = [
         workdir,
         str(source_agent),
-        str(dotfiles / "pi"),
-        str(host_pi),
+        str(dotfiles),
         "/root/.pi/agent/sessions",
     ]
     if docker:
@@ -277,7 +291,7 @@ def cli(ctx: click.Context, name: str, docker: bool, shell: bool) -> None:
     for spec in vol_specs:
         if not spec:
             continue
-        if guest_path(spec) in reserved_guests:
+        if guest_path_reserved(guest_path(spec), reserved_guests):
             continue
         volume_args.extend(["-v", spec])
 
@@ -296,11 +310,7 @@ def cli(ctx: click.Context, name: str, docker: bool, shell: bool) -> None:
         "-v",
         f"{source_agent}:{source_agent}",
         "-v",
-        f"{dotfiles / 'pi'}:{dotfiles / 'pi'}",
-        "-v",
-        f"{host_pi}:{host_pi}",
-        "-v",
-        f"{sessions_dir}:/root/.pi/agent/sessions",
+        f"{dotfiles}:{dotfiles}",
         *docker_volumes,
         *volume_args,
         "--ssh-agent",
